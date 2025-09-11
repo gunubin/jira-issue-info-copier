@@ -5,9 +5,27 @@ function getJiraIssueInfo() {
 
     // URLからIssueキーを取得
     const url = window.location.href;
-    const urlMatch = url.match(/\/browse\/([A-Z]+-\d+)/i);
-    if (urlMatch && urlMatch[1]) {
-        issueKey = urlMatch[1];
+    
+    // 通常のissueページのパターン (/browse/ISSUE-123)
+    const browseMatch = url.match(/\/browse\/([A-Z]+-\d+)/i);
+    if (browseMatch && browseMatch[1]) {
+        issueKey = browseMatch[1];
+    }
+    
+    // バックログやボード画面でのパターン (?selectedIssue=ISSUE-123)
+    if (!issueKey) {
+        const selectedMatch = url.match(/selectedIssue=([A-Z]+-\d+)/i);
+        if (selectedMatch && selectedMatch[1]) {
+            issueKey = selectedMatch[1];
+        }
+    }
+    
+    // モーダルやサイドパネルのパターン (/issues/ISSUE-123)
+    if (!issueKey) {
+        const issuesMatch = url.match(/\/issues\/([A-Z]+-\d+)/i);
+        if (issuesMatch && issuesMatch[1]) {
+            issueKey = issuesMatch[1];
+        }
     }
 
     // Jiraのタイトルセレクタ（新旧のUIに対応）
@@ -17,6 +35,13 @@ function getJiraIssueInfo() {
         '[data-testid="issue.views.issue-base.foundation.breadcrumbs.current-issue.item"]',
         'h1[data-testid*="summary"]',
         '[data-testid="issue.common.component.permalink-button.button.copy-link-button-wrapper"]',
+        
+        // サイドパネル/モーダル用のセレクタ
+        '[data-testid="issue.views.issue-details.issue-layout.foundation.summary"]',
+        '[data-testid="issue-quick-view-summary"]',
+        '.issue-view-summary',
+        '[role="dialog"] h1',
+        '[aria-modal="true"] h1',
         
         // 旧UI / Server版
         '#summary-val',
@@ -31,6 +56,34 @@ function getJiraIssueInfo() {
         '.editable-field.inactive',
         '#summary'
     ];
+
+    // issueキーがまだ見つからない場合、ページ内から探す
+    if (!issueKey) {
+        // issueキーを表示している要素のセレクタ
+        const keySelectors = [
+            '[data-testid="issue.views.issue-base.foundation.breadcrumbs.breadcrumb-current-issue-container"]',
+            '[data-testid="issue-key"]',
+            '.issue-link',
+            'a[href*="/browse/"]',
+            '[aria-label*="Issue key"]'
+        ];
+        
+        for (const selector of keySelectors) {
+            try {
+                const element = document.querySelector(selector);
+                if (element) {
+                    const text = element.textContent || element.innerText;
+                    const keyMatch = text && text.match(/([A-Z]+-\d+)/i);
+                    if (keyMatch && keyMatch[1]) {
+                        issueKey = keyMatch[1];
+                        break;
+                    }
+                }
+            } catch (e) {
+                console.debug('Key selector failed:', selector, e);
+            }
+        }
+    }
 
     // タイトルを取得
     for (const selector of titleSelectors) {
